@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Football Player Ratings</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Firebase App (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <!-- Firestore (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Open Sans',sans-serif;background:linear-gradient(135deg,#0c0c3a 0%,#1a237e 100%);color:#333;line-height:1.6;min-height:100vh;padding:20px}
+    .container{max-width:1200px;margin:0 auto}
+    header{background:linear-gradient(135deg,#0d47a1 0%,#1976d2 100%);color:#fff;padding:1.5rem;text-align:center;border-radius:10px;box-shadow:0 4px 15px rgba(0,0,0,.2);margin-bottom:2rem}
+    .logo-container{display:flex;align-items:center;justify-content:center;margin-bottom:1rem}
+    .logo{font-size:2.8rem;margin-right:1rem;text-shadow:2px 2px 4px rgba(0,0,0,.3)}
+    h1{font-family:'Montserrat',sans-serif;font-size:2.5rem;text-shadow:1px 1px 3px rgba(0,0,0,.2)}
+    .subtitle{font-size:1.2rem;opacity:.9;max-width:600px;margin:0 auto}
+    .admin-panel{background:rgba(255,255,255,.1);padding:1rem;border-radius:8px;margin:1rem auto;max-width:640px;text-align:center;backdrop-filter:blur(10px)}
+    .admin-toggle{background:#ffc107;color:#333;border:none;padding:.7rem 1.5rem;border-radius:50px;cursor:pointer;font-family:'Montserrat',sans-serif;font-weight:600;transition:all .3s;margin:5px}
+    .admin-toggle:hover{background:#ffb300;transform:translateY(-2px)}
+    .player-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2rem;margin-top:2rem}
+    .player-card{background:linear-gradient(135deg,#fff 0%,#f5f7ff 100%);border-radius:12px;overflow:hidden;box-shadow:0 6px 15px rgba(0,0,0,.15);transition:transform .3s,box-shadow .3s;display:flex;flex-direction:column}
+    .player-card:hover{transform:translateY(-5px);box-shadow:0 12px 20px rgba(0,0,0,.2)}
+    .player-header{background:linear-gradient(135deg,#1976d2 0%,#0d47a1 100%);color:#fff;padding:1.5rem;text-align:center}
+    .player-name{font-family:'Montserrat',sans-serif;font-size:1.5rem}
+    .player-body{padding:1.5rem;flex-grow:1;display:flex;flex-direction:column}
+    .player-image{width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#64b5f6 0%,#1976d2 100%);margin:0 auto 1.2rem;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2.5rem;box-shadow:0 4px 8px rgba(0,0,0,.1);border:4px solid #bbdefb}
+    .rating-container{margin:1rem 0;text-align:center;min-height:80px}
+    .average-rating{font-size:1.3rem;font-weight:600;margin-bottom:.5rem;color:#0d47a1;background:#e3f2fd;padding:.5rem;border-radius:20px;display:inline-block}
+    .stars{color:#ffc107;margin-bottom:.8rem;font-size:1.4rem}
+    .rating-count{color:#666;font-size:.9rem}
+    .no-ratings{color:#9e9e9e;font-style:italic}
+    .rate-text{margin:1.2rem 0 .8rem;font-weight:600;text-align:center;color:#333}
+    .rating-stars{direction:rtl;display:flex;justify-content:center;gap:5px;margin-bottom:1rem}
+    .rating-stars label{cursor:pointer;font-size:1.8rem;color:#ddd;transition:color .2s}
+    .rating-stars input[type=radio]{display:none}
+    .rating-stars label:hover,
+    .rating-stars label:hover~label,
+    .rating-stars input[type=radio]:checked~label{color:#ffc107}
+    .submit-btn{background:linear-gradient(135deg,#0d47a1 0%,#1976d2 100%);color:#fff;border:none;padding:.7rem 1.5rem;border-radius:50px;cursor:pointer;font-family:'Montserrat',sans-serif;font-weight:600;display:block;margin:0 auto;width:80%;transition:transform .2s,box-shadow .2s;box-shadow:0 3px 6px rgba(0,0,0,.1)}
+    .submit-btn:hover{transform:translateY(-2px);box-shadow:0 5px 10px rgba(0,0,0,.15)}
+    .rating-success{color:#4caf50;text-align:center;margin-top:.8rem;font-weight:500;display:none}
+    footer{text-align:center;margin-top:3rem;color:#bbdefb;font-size:.9rem;padding:1.5rem}
+    @media (max-width:768px){.player-grid{grid-template-columns:1fr;gap:1.5rem}h1{font-size:2rem}.subtitle{font-size:1rem}}
+    .connection-status{text-align:center;padding:.5rem;border-radius:5px;margin:1rem 0}
+    .connected{background:#4caf50;color:#fff}
+    .disconnected{background:#f44336;color:#fff}
+    .loading{text-align:center;color:#fff;font-size:1.2rem;margin:2rem 0}
+    .add-player-form{background:rgba(255,255,255,.95);border-radius:10px;padding:1.5rem;margin:2rem auto;max-width:500px;box-shadow:0 4px 15px rgba(0,0,0,.1)}
+    .add-player-form h2{color:#0d47a1;margin-bottom:1rem;text-align:center}
+    .form-group{margin-bottom:1rem}
+    .form-group label{display:block;margin-bottom:.5rem;font-weight:600}
+    .form-group input{width:100%;padding:.8rem;border:1px solid #ddd;border-radius:5px;font-size:1rem}
+    .btn{display:inline-block;padding:.8rem 1.5rem;background:#0d47a1;color:#fff;text-decoration:none;border-radius:5px;font-weight:600;margin-top:1rem;cursor:pointer;border:none}
+    .btn-success{background:#4caf50}
+    .empty-state{text-align:center;color:#fff;padding:3rem;background:rgba(255,255,255,0.1);border-radius:10px;margin:2rem 0}
+    .empty-state i{font-size:4rem;margin-bottom:1rem;color:#64b5f6}
+    .empty-state h3{font-size:1.8rem;margin-bottom:1rem}
+    .empty-state p{font-size:1.1rem;max-width:600px;margin:0 auto 2rem}
+    .delete-btn{background:#f44336;color:white;border:none;padding:0.4rem 0.8rem;border-radius:4px;cursor:pointer;margin-top:0.5rem;font-size:0.8rem}
+    .admin-only{display:none}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-container">
+      <div class="logo">⚽</div>
+      <h1>Uni Football Player Ratings</h1>
+    </div>
+    <p class="subtitle">Rate your teammates' performance - With Firebase Database</p>
+    <div id="connection-status" class="connection-status">Connecting to Firebase...</div>
+
+    <div class="admin-panel">
+      <p>Admin View: <span id="admin-status">OFF</span></p>
+      <button class="admin-toggle" onclick="toggleAdminView()">Toggle Admin View</button>
+      <button class="admin-toggle" onclick="showAddPlayerForm()">Add New Player</button>
+      <button class="admin-toggle" onclick="resetRatings()" style="background:#f44336;">Reset All Ratings</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="addPlayerForm" class="add-player-form" style="display:none;">
+      <h2><i class="fas fa-plus-circle"></i> Add New Player</h2>
+      <div class="form-group">
+        <label for="newPlayerName">Player Name</label>
+        <input type="text" id="newPlayerName" placeholder="Enter player name">
+      </div>
+      <button class="btn btn-success" onclick="addNewPlayer()">Add Player</button>
+      <button class="btn" onclick="hideAddPlayerForm()" style="background:#9e9e9e;">Cancel</button>
+    </div>
+
+    <div id="playerGrid" class="player-grid">
+      <div class="loading">Loading players...</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>University Football Player Rating System &copy; 2023</p>
+    <p>Uses Firebase for real-time data sync across all devices</p>
+  </footer>
+
+  <script>
+    // Firebase config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBhXdOo8SRT6npwFmSWmvzO7Fedsso7OAk",
+      authDomain: "football-ratings-812dc.firebaseapp.com",
+      projectId: "football-ratings-812dc",
+      storageBucket: "football-ratings-812dc.firebasestorage.app",
+      messagingSenderId: "479224151147",
+      appId: "1:479224151147:web:912170f76bf569df9b852e",
+      measurementId: "G-9MGBT538E7"
+    };
+
+    // Init Firebase
+    const app = firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // State
+    let players = [];
+    let adminView = false;
+    let unsubscribe = null;
+
+    const playerGrid = document.getElementById('playerGrid');
+
+    // ===== Utilities for one-time rating =====
+    function getRatedMap() {
+      try { return JSON.parse(localStorage.getItem('rated_players')) || {}; }
+      catch { return {}; }
+    }
+
+    function hasRated(playerId) {
+      const map = getRatedMap();
+      if (adminView) return false; // admin can always rate
+      return !!map[playerId];
+    }
+
+    function markRated(playerId) {
+      if (adminView) return; // admin is not blocked
+      const map = getRatedMap();
+      map[playerId] = true;
+      localStorage.setItem('rated_players', JSON.stringify(map));
+    }
+
+    // ===== Connection status UI =====
+    function updateConnectionStatus(connected) {
+      const el = document.getElementById('connection-status');
+      if (connected) {
+        el.textContent = "Connected to Firebase - Ratings are shared across all devices!";
+        el.className = "connection-status connected";
+      } else {
+        el.textContent = "Offline/Restricted - Using local data only";
+        el.className = "connection-status disconnected";
+      }
+    }
+
+    function testFirebase() {
+      db.collection("testConnection").add({ timestamp: new Date(), message: "test" })
+      .then(() => updateConnectionStatus(true))
+      .catch(() => updateConnectionStatus(false));
+    }
+
+    // ===== Load players =====
+    function loadPlayers() {
+      const loading = document.querySelector('.loading');
+      if (loading) loading.textContent = "Loading players from Firebase...";
+
+      let snapshotReceived = false;
+      const timeoutId = setTimeout(() => {
+        if (!snapshotReceived) {
+          console.warn("Firestore timed out. Falling back to local data.");
+          if (unsubscribe) try { unsubscribe(); } catch {}
+          updateConnectionStatus(false);
+          loadDefaultPlayers();
+        }
+      }, 3500);
+
+      try {
+        unsubscribe = db.collection("players").onSnapshot((snapshot) => {
+          snapshotReceived = true;
+          clearTimeout(timeoutId);
+
+          players = [];
+          snapshot.forEach(doc => players.push({ id: doc.id, ...doc.data() }));
+
+          if (players.length === 0) {
+            renderEmptyState();
+          } else {
+            renderPlayers();
+            updateConnectionStatus(true);
+          }
+        }, (error) => {
+          snapshotReceived = true;
+          clearTimeout(timeoutId);
+          console.error("onSnapshot error:", error);
+          updateConnectionStatus(false);
+          loadDefaultPlayers();
+        });
+      } catch (e) {
+        console.error("loadPlayers try/catch error:", e);
+        updateConnectionStatus(false);
+        loadDefaultPlayers();
+      }
+    }
+
+    function loadDefaultPlayers() {
+      players = [];
+      renderEmptyState();
+    }
+
+    function renderEmptyState() {
+      playerGrid.innerHTML = `
+        <div class="empty-state">
+          <i class="fas fa-users"></i>
+          <h3>No Players Added Yet</h3>
+          <p>Use the "Add New Player" button in the admin panel to add players to the system.</p>
+          <button class="admin-toggle" onclick="showAddPlayerForm()">Add Your First Player</button>
+        </div>
+      `;
+    }
+
+    // ===== Helpers =====
+    function calculateAverage(ratings) {
+      if (!ratings || ratings.length === 0) return 0;
+      const sum = ratings.reduce((t, r) => t + r, 0);
+      return (sum / ratings.length).toFixed(1);
+    }
+
+    function generateStars(rating) {
+      let stars = '';
+      const full = Math.floor(rating);
+      const half = rating % 1 >= 0.5;
+      for (let i = 0; i < full; i++) stars += '<i class="fas fa-star"></i>';
+      if (half) stars += '<i class="fas fa-star-half-alt"></i>';
+      const empty = 5 - full - (half ? 1 : 0);
+      for (let i = 0; i < empty; i++) stars += '<i class="far fa-star"></i>';
+      return stars;
+    }
+
+    // ===== Render =====
+    function renderPlayers() {
+      playerGrid.innerHTML = '';
+      if (players.length === 0) {
+        renderEmptyState();
+        return;
+      }
+
+      players.forEach(player => {
+        const avg = calculateAverage(player.ratings || []);
+        const card = document.createElement('div');
+        card.className = 'player-card';
+        card.innerHTML = `
+          <div class="player-header">
+            <h2 class="player-name">${player.name}</h2>
+          </div>
+          <div class="player-body">
+            <div class="player-image">${player.name.charAt(0)}</div>
+            <div class="rating-container">
+              ${adminView ? `
+                <div class="average-rating">Average: ${avg}/5</div>
+                <div class="stars">${generateStars(avg)}</div>
+                <p class="rating-count">Based on ${(player.ratings || []).length} ratings</p>
+                <button class="delete-btn" onclick="deletePlayer('${player.id}')">
+                  <i class="fas fa-trash"></i> Delete Player
+                </button>
+              ` : `
+                ${(player.ratings || []).length === 0 ? `<p class="no-ratings">Be the first to rate</p>` : ``}
+              `}
+            </div>
+            ${hasRated(player.id) ? `
+              <p class="rating-success" id="success-${player.id}" style="display:block">Thanks for your rating!</p>
+            ` : `
+              <p class="rate-text">Rate this player:</p>
+              <form class="rating-form" onsubmit="ratePlayer(event, '${player.id}')">
+                <div class="rating-stars">
+                  <input type="radio" name="rating" value="5" id="${player.id}-star5"><label for="${player.id}-star5"><i class="fas fa-star"></i></label>
+                  <input type="radio" name="rating" value="4" id="${player.id}-star4"><label for="${player.id}-star4"><i class="fas fa-star"></i></label>
+                  <input type="radio" name="rating" value="3" id="${player.id}-star3"><label for="${player.id}-star3"><i class="fas fa-star"></i></label>
+                  <input type="radio" name="rating" value="2" id="${player.id}-star2"><label for="${player.id}-star2"><i class="fas fa-star"></i></label>
+                  <input type="radio" name="rating" value="1" id="${player.id}-star1"><label for="${player.id}-star1"><i class="fas fa-star"></i></label>
+                </div>
+                <button type="submit" class="submit-btn">Submit</button>
+                <p class="rating-success" id="success-${player.id}">Thanks for your rating!</p>
+              </form>
+            `}
+          </div>
+        `;
+        playerGrid.appendChild(card);
+      });
+    }
+
+    // ===== Rate player =====
+    async function ratePlayer(event, playerId) {
+      event.preventDefault();
+      const form = event.target;
+      const ratingInput = form.querySelector('input[name="rating"]:checked');
+      if (!ratingInput) { alert('Please select a rating'); return; }
+
+      if (hasRated(playerId)) {
+        alert("You already rated this player!");
+        return;
+      }
+
+      const rating = parseInt(ratingInput.value, 10);
+
+      try {
+        if (db) {
+          const docRef = db.collection("players").doc(playerId);
+          const snap = await docRef.get().catch(() => null);
+          if (snap && snap.exists) {
+            const data = snap.data() || {};
+            const updated = [...(data.ratings || []), rating];
+            await docRef.update({ ratings: updated });
+          }
+        }
+        markRated(playerId);
+        const successMsg = document.getElementById(`success-${playerId}`);
+        if (successMsg) successMsg.style.display = 'block';
+        form.style.display = 'none';
+      } catch (error) {
+        console.error("Error adding rating:", error);
+        alert("Error submitting rating.");
+      }
+    }
+
+    // ===== Reset ratings =====
+    async function resetRatings() {
+      const pwd = prompt("Enter admin password to reset all ratings:");
+      if (pwd !== "admin123") { if (pwd) alert("Incorrect password"); return; }
+
+      if (!confirm("Reset ALL ratings? This cannot be undone.")) return;
+
+      try {
+        const batch = db.batch();
+        const snapshot = await db.collection("players").get();
+        snapshot.forEach(doc => {
+          batch.update(db.collection("players").doc(doc.id), { ratings: [] });
+        });
+        await batch.commit();
+
+        // Clear localStorage so normal users can rate again
+        localStorage.removeItem('rated_players');
+
+        alert("All ratings have been reset. Users can rate again, admin can always rerate.");
+        loadPlayers();
+      } catch (error) {
+        console.error("Reset error:", error);
+        alert("Error resetting ratings.");
+      }
+    }
+
+    // ===== Delete player =====
+    async function deletePlayer(playerId) {
+      const pwd = prompt("Enter admin password to delete this player:");
+      if (pwd !== "admin123") { if (pwd) alert("Incorrect password"); return; }
+
+      if (!confirm("Are you sure you want to delete this player? This action cannot be undone.")) return;
+
+      try {
+        await db.collection("players").doc(playerId).delete();
+        alert("Player deleted successfully.");
+        loadPlayers();
+      } catch (error) {
+        console.error("Error deleting player:", error);
+        alert("Error deleting player.");
+      }
+    }
+
+    // ===== Admin view toggle =====
+    function toggleAdminView() {
+      const pwd = prompt("Enter admin password:");
+      if (pwd !== "admin123") { 
+        if (pwd) alert("Incorrect password"); 
+        return; 
+      }
+      
+      adminView = !adminView;
+      document.getElementById('admin-status').textContent = adminView ? "ON" : "OFF";
+      renderPlayers();
+    }
+
+    // ===== Add player form =====
+    function showAddPlayerForm() { 
+      const pwd = prompt("Enter admin password:");
+      if (pwd !== "admin123") { 
+        if (pwd) alert("Incorrect password"); 
+        return; 
+      }
+      
+      document.getElementById('addPlayerForm').style.display = 'block'; 
+    }
+    
+    function hideAddPlayerForm() { document.getElementById('addPlayerForm').style.display = 'none'; }
+
+    async function addNewPlayer() {
+      const nameInput = document.getElementById('newPlayerName');
+      const name = nameInput.value.trim();
+      if (!name) { alert("Enter player name"); return; }
+
+      try {
+        await db.collection("players").add({ name, ratings: [] });
+        alert("Player added successfully");
+        nameInput.value = '';
+        hideAddPlayerForm();
+      } catch (err) { console.error(err); alert("Error adding player"); }
+    }
+
+    loadPlayers();
+    testFirebase();
+  </script>
+</body>
+</html>
